@@ -1,6 +1,6 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { getStorageToken, ThrottlerGuard } from '@nestjs/throttler';
 import request from 'supertest';
 import { AppModule } from '../app.module';
 import { Mail, Mailer, MAILER } from '../mail/mailer';
@@ -41,6 +41,10 @@ describe('Auth (e2e)', () => {
       .useValue(mailer)
       .overrideGuard(ThrottlerGuard)
       .useValue({ canActivate: () => true })
+      // Rate limits are configuration, not login logic, so tests run without counters.
+      // Rate limiting itself needs its own test before launch.
+      .overrideProvider(getStorageToken())
+      .useValue({ increment: async () => ({ totalHits: 0, timeToExpire: 0, isBlocked: false, timeToBlockExpire: 0 }) })
       .compile();
 
     app = moduleRef.createNestApplication();
@@ -66,7 +70,7 @@ describe('Auth (e2e)', () => {
   const login = (email = EMAIL, password = PASSWORD) => request(server()).post('/auth/login').send({ email, password });
 
   async function signedInUser() {
-    await signup();
+    await signup().expect(201);
     await request(server()).post('/auth/verify-email').send({ token: mailer.lastToken() }).expect(200);
     return (await login()).body as { accessToken: string; refreshToken: string };
   }
