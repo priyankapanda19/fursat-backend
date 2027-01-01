@@ -1,17 +1,33 @@
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { login } from '../src/api/auth';
+import { ApiError } from '../src/api/client';
 import { Button } from '../src/components/Button';
 import { Input } from '../src/components/Input';
 import { colors, font, space } from '../src/theme';
+
+// Turns API error codes into messages a person can act on.
+function loginMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    if (err.code === 'email_not_verified') return 'Verify your email first. Check your inbox for the link.';
+    if (err.code === 'account_locked') return 'Too many attempts. Try again in a few minutes.';
+    if (err.code === 'account_banned') return 'This account is not available.';
+    if (err.code === 'account_deactivated') return 'This account is deactivated. Reactivation is coming soon.';
+    if (err.status === 401) return 'Invalid email or password.';
+    if (err.status === 429) return 'Too many attempts. Try again in a few minutes.';
+    return err.message;
+  }
+  return 'Could not reach Fursat. Check your connection and try again.';
+}
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
 
-  function handleSignIn() {
-    // Mock check only. The real call goes to POST /auth/login.
+  async function handleSignIn() {
     if (!email.includes('@')) {
       setError('Enter a valid email address.');
       return;
@@ -21,7 +37,15 @@ export default function LoginScreen() {
       return;
     }
     setError(undefined);
-    router.replace('/(tabs)');
+    setBusy(true);
+    try {
+      await login(email.trim(), password);
+      router.replace('/(tabs)');
+    } catch (err) {
+      setError(loginMessage(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -49,11 +73,11 @@ export default function LoginScreen() {
             placeholder="At least 8 characters"
             error={error}
           />
-          <Button label="Sign in" onPress={handleSignIn} />
+          <Button label={busy ? 'Signing in...' : 'Sign in'} onPress={handleSignIn} />
           <Button
             label="Forgot password?"
             variant="secondary"
-            onPress={() => Alert.alert('Reset password', 'Reset emails will be available once the backend is connected.')}
+            onPress={() => Alert.alert('Reset password', 'Password reset emails are coming soon.')}
           />
         </View>
 

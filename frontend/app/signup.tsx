@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
+import { Alert } from 'react-native';
 import { router } from 'expo-router';
+import { signup } from '../src/api/auth';
+import { ApiError } from '../src/api/client';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../src/components/Button';
 import { Input } from '../src/components/Input';
@@ -28,6 +31,7 @@ export default function SignupScreen() {
   const [password, setPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
 
   function validate(): boolean {
     const next: Record<string, string> = {};
@@ -42,9 +46,25 @@ export default function SignupScreen() {
     return Object.keys(next).length === 0;
   }
 
-  function handleCreate() {
-    // Mock only. The real call goes to POST /auth/signup.
-    if (validate()) router.replace('/profile-setup');
+  async function handleCreate() {
+    if (!validate()) return;
+    setBusy(true);
+    try {
+      const res = await signup({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        dateOfBirth: dob,
+        phone: phone.trim() || undefined,
+      });
+      Alert.alert('Check your email', res.message, [{ text: 'OK', onPress: () => router.replace('/login') }]);
+    } catch (err) {
+      // The API returns the same reply for existing emails, so this only shows form or network problems.
+      const message = err instanceof ApiError ? err.message : 'Could not reach Fursat. Check your connection and try again.';
+      Alert.alert('Could not create account', message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -93,7 +113,7 @@ export default function SignupScreen() {
       </Pressable>
       {errors.agreed ? <Text style={styles.error}>{errors.agreed}</Text> : null}
 
-      <Button label="Create account" onPress={handleCreate} style={{ marginTop: space.md }} />
+      <Button label={busy ? "Creating account..." : "Create account"} onPress={handleCreate} style={{ marginTop: space.md }} />
     </ScrollView>
   );
 }
