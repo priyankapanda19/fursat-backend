@@ -19,45 +19,60 @@ enum UserStatus {
   banned
 }
 
+enum SwipeAction {
+  like
+  pass
+}
+
 enum EmailTokenPurpose {
   verify_email
   reset_password
 }
 
 model User {
-  id               String      @id @default(uuid()) @db.Uuid
-  email            String      @unique
-  passwordHash     String      @map("password_hash")
+  id               String       @id @default(uuid()) @db.Uuid
+  email            String       @unique
+  passwordHash     String       @map("password_hash")
   phone            String?
-  phoneVerifiedAt  DateTime?   @map("phone_verified_at")
-  emailVerifiedAt  DateTime?   @map("email_verified_at")
-  role             UserRole    @default(user)
-  status           UserStatus  @default(active)
-  failedLoginCount Int         @default(0) @map("failed_login_count")
-  lockedUntil      DateTime?   @map("locked_until")
-  createdAt        DateTime    @default(now()) @map("created_at")
-  updatedAt        DateTime    @updatedAt @map("updated_at")
+  phoneVerifiedAt  DateTime?    @map("phone_verified_at")
+  emailVerifiedAt  DateTime?    @map("email_verified_at")
+  role             UserRole     @default(user)
+  status           UserStatus   @default(active)
+  failedLoginCount Int          @default(0) @map("failed_login_count")
+  lockedUntil      DateTime?    @map("locked_until")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
   profile          Profile?
   preferences      Preferences?
   sessions         Session[]
   emailTokens      EmailToken[]
+  swipesMade       Swipe[]      @relation("SwipeActor")
+  swipesReceived   Swipe[]      @relation("SwipeTarget")
+  blocksMade       Block[]      @relation("Blocker")
+  blocksReceived   Block[]      @relation("Blocked")
+  matchesLow       Match[]      @relation("MatchLow")
+  matchesHigh      Match[]      @relation("MatchHigh")
 
   @@map("users")
 }
 
 model Profile {
-  userId           String    @id @map("user_id") @db.Uuid
-  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name             String
-  birthDate        DateTime  @map("birth_date") @db.Date
-  gender           String?
-  bio              String?
-  interests        String[]
-  relationshipGoal String?   @map("relationship_goal")
-  lifestyle        String?
-  mood             String?
-  moodExpiresAt    DateTime? @map("mood_expires_at")
+  userId            String    @id @map("user_id") @db.Uuid
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name              String
+  birthDate         DateTime  @map("birth_date") @db.Date
+  gender            String?
+  bio               String?
+  interests         String[]
+  relationshipGoal  String?   @map("relationship_goal")
+  lifestyle         String?
+  mood              String?
+  moodExpiresAt     DateTime? @map("mood_expires_at")
+  latitude          Float?
+  longitude         Float?
+  locationUpdatedAt DateTime? @map("location_updated_at")
 
+  @@index([latitude, longitude])
   @@map("profiles")
 }
 
@@ -98,4 +113,44 @@ model EmailToken {
 
   @@index([userId])
   @@map("email_tokens")
+}
+
+model Swipe {
+  id        String      @id @default(uuid()) @db.Uuid
+  actorId   String      @map("actor_id") @db.Uuid
+  targetId  String      @map("target_id") @db.Uuid
+  action    SwipeAction
+  createdAt DateTime    @default(now()) @map("created_at")
+  actor     User        @relation("SwipeActor", fields: [actorId], references: [id], onDelete: Cascade)
+  target    User        @relation("SwipeTarget", fields: [targetId], references: [id], onDelete: Cascade)
+
+  @@unique([actorId, targetId])
+  @@index([targetId, action])
+  @@map("swipes")
+}
+
+// A mutual like. userLowId is always the smaller id, so each pair is stored once.
+model Match {
+  id         String    @id @default(uuid()) @db.Uuid
+  userLowId  String    @map("user_low_id") @db.Uuid
+  userHighId String    @map("user_high_id") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at")
+  endedAt    DateTime? @map("ended_at")
+  endedById  String?   @map("ended_by_id") @db.Uuid
+  userLow    User      @relation("MatchLow", fields: [userLowId], references: [id], onDelete: Cascade)
+  userHigh   User      @relation("MatchHigh", fields: [userHighId], references: [id], onDelete: Cascade)
+
+  @@unique([userLowId, userHighId])
+  @@map("matches")
+}
+
+model Block {
+  blockerId String   @map("blocker_id") @db.Uuid
+  blockedId String   @map("blocked_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@map("blocks")
 }

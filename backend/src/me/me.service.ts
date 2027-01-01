@@ -1,6 +1,8 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
+export type Coordinates = { latitude: number; longitude: number };
+
 @Injectable()
 export class MeService {
   constructor(private readonly prisma: PrismaService) {}
@@ -23,5 +25,13 @@ export class MeService {
     });
     if (!user) throw new NotFoundException();
     return user;
+  }
+
+  // Stored privately. Only the discovery service reads it, and only to calculate rounded distances.
+  async updateLocation(userId: string, { latitude, longitude }: Coordinates): Promise<void> {
+    await this.prisma.profile.update({
+      where: { userId },
+      data: { latitude, longitude, locationUpdatedAt: new Date() },
+    });
   }
 }
