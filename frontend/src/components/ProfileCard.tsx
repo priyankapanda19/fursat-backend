@@ -2,19 +2,23 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, font, radius, space } from '../theme';
 import { Profile } from '../mockData';
+import { MoodBubble } from './MoodBubble';
+import { ProfilePortrait } from './ProfilePortrait';
 
 export function ProfileCard({ profile }: { profile: Profile }) {
   return (
     <View style={styles.card} accessibilityLabel={`${profile.name}, ${profile.age}, ${profile.distance}`}>
       <View style={styles.photo}>
-        <Text style={styles.initials}>{profile.initials}</Text>
+        <View style={styles.portraitBox}>
+          <ProfilePortrait />
+          {profile.mood ? <MoodBubble mood={profile.mood} style={styles.moodNearPortrait} /> : null}
+        </View>
       </View>
       <View style={styles.body}>
         <Text style={styles.name}>
           {profile.name}, {profile.age}
         </Text>
         <Text style={styles.distance}>{profile.distance}</Text>
-        {profile.mood ? <Text style={styles.mood}>{profile.mood}</Text> : null}
         <Text style={styles.bio}>{profile.bio}</Text>
         <View style={styles.chips}>
           {profile.interests.map((i) => (
@@ -44,20 +48,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   initials: { fontSize: 56, fontWeight: '500', color: colors.primary },
+  portraitBox: { width: 150, height: 150 },
+  moodNearPortrait: { position: 'absolute', left: 92, top: -44 },
   body: { padding: space.lg, gap: space.xs },
   name: { fontSize: font.title, fontWeight: '500', color: colors.textPrimary },
   distance: { fontSize: font.caption, color: colors.textSecondary },
-  mood: {
-    alignSelf: 'flex-start',
-    marginTop: space.xs,
-    backgroundColor: colors.tint,
-    color: colors.primary,
-    fontSize: font.caption,
-    paddingHorizontal: space.sm,
-    paddingVertical: 2,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
-  },
   bio: { fontSize: font.body, color: colors.textPrimary, marginTop: space.xs, lineHeight: 21 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, marginTop: space.sm },
   chip: {
