@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { signup } from '../src/api/auth';
+import { readDeviceLocation } from '../src/api/location';
 import { ApiError } from '../src/api/client';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../src/components/Button';
@@ -83,7 +84,10 @@ export default function SignupScreen() {
     if (!validate()) return;
     setBusy(true);
     try {
+      // Location is optional: signup continues if it is denied or unavailable.
+      const coords = await readDeviceLocation();
       const res = await signup({
+        ...(coords ?? {}),
         name: name.trim(),
         email: email.trim(),
         password,
