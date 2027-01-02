@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { login, resendVerification } from '../src/api/auth';
+import { login, requestPasswordReset, resendVerification } from '../src/api/auth';
 import { ApiError } from '../src/api/client';
 import { Button } from '../src/components/Button';
 import { Input } from '../src/components/Input';
@@ -53,6 +53,20 @@ export default function LoginScreen() {
     }
   }
 
+  async function handleForgotPassword() {
+    setNotice(undefined);
+    if (!email.includes('@')) {
+      setNotice('Enter your email above, then tap Forgot password again.');
+      return;
+    }
+    try {
+      const res = await requestPasswordReset(email.trim());
+      setNotice(res.message);
+    } catch {
+      setNotice('Could not send the link. Check your connection and try again.');
+    }
+  }
+
   async function handleResend() {
     setNotice(undefined);
     try {
@@ -96,7 +110,7 @@ export default function LoginScreen() {
           <Button
             label="Forgot password?"
             variant="secondary"
-            onPress={() => Alert.alert('Reset password', 'Password reset emails are coming soon.')}
+            onPress={handleForgotPassword}
           />
         </View>
 

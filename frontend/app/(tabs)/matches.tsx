@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { ApiError } from '../../src/api/client';
 import { getMatches, MatchItem, unmatch } from '../../src/api/discovery';
 import { colors, font, radius, space } from '../../src/theme';
@@ -64,12 +65,17 @@ export default function MatchesScreen() {
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{initialsOf(item.user.name)}</Text>
             </View>
-            <View style={styles.flex}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Chat with ${item.user.name}`}
+              onPress={() => router.push({ pathname: '/chat/[id]', params: { id: item.id, name: item.user.name } })}
+              style={styles.flex}
+            >
               <Text style={styles.name}>
                 {item.user.name}, {item.user.age}
               </Text>
-              <Text style={styles.preview}>Chat opens here soon.</Text>
-            </View>
+              <Text style={styles.preview}>Tap to chat</Text>
+            </Pressable>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Unmatch ${item.user.name}`}
