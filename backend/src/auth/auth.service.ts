@@ -182,7 +182,8 @@ export class AuthService {
 
   async forgotPassword(dto: ForgotPasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { email: normalizeEmail(dto.email) } });
-    if (user && user.emailVerifiedAt) {
+    // Works for unverified accounts too: opening the reset link proves the person owns the mailbox.
+    if (user && user.status === 'active') {
       await this.sendEmailToken(user.id, user.email, 'reset_password', RESET_PASSWORD_MINUTES, 'Reset your Fursat password', '/reset-password');
     }
     return FORGOT_RESPONSE;
@@ -191,10 +192,12 @@ export class AuthService {
   async resetPassword(dto: ResetPasswordDto) {
     const record = await this.findValidToken(dto.token, 'reset_password');
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
+    const owner = await this.prisma.user.findUnique({ where: { id: record.userId }, select: { emailVerifiedAt: true } });
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: record.userId },
-        data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+        // The reset link was sent to this mailbox, so the email counts as verified.
+        data: { passwordHash, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: owner?.emailVerifiedAt ?? new Date() },
       }),
       this.prisma.emailToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
       this.prisma.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
