@@ -35,6 +35,9 @@ export type AccountInfo = {
   profile: {
     name: string;
     birthDate: string;
+    gender: string | null;
+    mood: string | null;
+    moodExpiresAt: string | null;
     bio: string | null;
     interests: string[] | null;
     relationshipGoal: string | null;

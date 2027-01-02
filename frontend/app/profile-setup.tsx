@@ -3,13 +3,18 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { AccountInfo, getAccount } from '../src/api/auth';
 import { ApiError } from '../src/api/client';
-import { PreferencesUpdate, ProfileUpdate, updatePreferences, updateProfile } from '../src/api/account';
+import { MOODS, PreferencesUpdate, ProfileUpdate, clearMood, setMood, updatePreferences, updateProfile } from '../src/api/account';
 import { Button } from '../src/components/Button';
 import { Input } from '../src/components/Input';
 import { colors, font, radius, space } from '../src/theme';
 
 const INTERESTS = ['Travel', 'Music', 'Tea', 'Coffee', 'Books', 'Hiking', 'Movies', 'Cooking', 'Fitness', 'Art'];
 const GOALS = ['Long-term', 'Short-term', 'Friendship', 'Not sure yet'];
+const IAM = [
+  { label: 'Woman', value: 'woman' },
+  { label: 'Man', value: 'man' },
+  { label: 'Other', value: 'other' },
+];
 const GENDERS = [
   { label: 'Women', value: 'woman' },
   { label: 'Men', value: 'man' },
@@ -36,6 +41,9 @@ function errorText(err: unknown): string {
 export default function ProfileSetupScreen() {
   const [loading, setLoading] = useState(true);
   const [name, setName] = useState('');
+  const [gender, setGender] = useState<string | null>(null);
+  const [mood, setMood_] = useState<string | null>(null);
+  const [moodExpires, setMoodExpires] = useState<string | null>(null);
   const [bio, setBio] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [goal, setGoal] = useState<string | null>(null);
@@ -52,6 +60,9 @@ export default function ProfileSetupScreen() {
       .then((account: AccountInfo | null) => {
         if (!account?.profile) return;
         setName(account.profile.name);
+        setGender(account.profile.gender);
+        setMood_(account.profile.moodExpiresAt && new Date(account.profile.moodExpiresAt) > new Date() ? account.profile.mood : null);
+        setMoodExpires(account.profile.moodExpiresAt);
         setBio(account.profile.bio ?? '');
         setPicked(account.profile.interests ?? []);
         setGoal(account.profile.relationshipGoal);
@@ -65,6 +76,28 @@ export default function ProfileSetupScreen() {
       .catch((err: unknown) => setNotice(errorText(err)))
       .finally(() => setLoading(false));
   }, []);
+
+  async function pickMood(next: string | null) {
+    setNotice(undefined);
+    try {
+      if (next) {
+        await setMood(next);
+        setMood_(next);
+        setMoodExpires(new Date(Date.now() + 60 * 60 * 1000).toISOString());
+      } else {
+        await clearMood();
+        setMood_(null);
+        setMoodExpires(null);
+      }
+    } catch (err) {
+      setNotice(errorText(err));
+    }
+  }
+
+  function moodMinutesLeft(): number | null {
+    if (!mood || !moodExpires) return null;
+    return Math.max(0, Math.ceil((new Date(moodExpires).getTime() - Date.now()) / 60000));
+  }
 
   function toggle(item: string) {
     setPicked((p) => (p.includes(item) ? p.filter((x) => x !== item) : p.length < 10 ? [...p, item] : p));
@@ -91,6 +124,7 @@ export default function ProfileSetupScreen() {
     if (!prefs) return;
     const profile: ProfileUpdate = {
       name: name.trim(),
+      gender: (gender as ProfileUpdate['gender']) ?? undefined,
       bio: bio.trim(),
       interests: picked,
       relationshipGoal: goal ?? '',
@@ -115,6 +149,12 @@ export default function ProfileSetupScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={styles.title}>Your profile</Text>
       <Input label="Name" value={name} onChangeText={setName} error={errors.name} placeholder="Your name" />
+      <Text style={styles.label}>I am</Text>
+      <View style={styles.chips}>
+        {IAM.map((g) => (
+          <Chip key={g.value} label={g.label} selected={gender === g.value} onPress={() => setGender(g.value)} />
+        ))}
+      </View>
       <Input
         label="About you"
         value={bio}
@@ -122,6 +162,16 @@ export default function ProfileSetupScreen() {
         placeholder="A line or two about you"
         multiline
       />
+
+      <Text style={styles.label}>My mood (shown to others for 1 hour)</Text>
+      <View style={styles.chips}>
+        {MOODS.map((m) => (
+          <Chip key={m} label={m} selected={mood === m} onPress={() => pickMood(mood === m ? null : m)} />
+        ))}
+      </View>
+      {mood && moodMinutesLeft() !== null ? (
+        <Text style={styles.label}>{`Showing "${mood}" for about ${moodMinutesLeft()} more minutes.`}</Text>
+      ) : null}
 
       <Text style={styles.label}>Interests (up to 10)</Text>
       <View style={styles.chips}>
