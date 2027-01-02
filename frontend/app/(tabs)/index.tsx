@@ -21,6 +21,7 @@ function toCard(c: Candidate): Profile {
     bio: c.bio ?? '',
     interests: c.interests,
     mood: c.mood ?? undefined,
+    photoUrl: c.photoUrl,
     initials,
   };
 }

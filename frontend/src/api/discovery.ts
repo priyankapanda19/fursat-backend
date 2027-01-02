@@ -9,6 +9,7 @@ export type Candidate = {
   interests: string[];
   mood: string | null;
   distance: string; // already rounded on the server, never coordinates
+  photoUrl: string | null;
 };
 
 export type SwipeResult = { matched: false } | { matched: true; matchId: string };
