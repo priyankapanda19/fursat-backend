@@ -11,14 +11,14 @@ import { colors, font, radius, space } from '../src/theme';
 // Phone: optional. The country code is picked from the list; the number is typed as digits.
 const PHONE_PATTERN = /^\+[1-9]\d{7,14}$/;
 const COUNTRY_CODES = [
-  { label: 'India', code: '+91' },
-  { label: 'United States', code: '+1' },
-  { label: 'United Kingdom', code: '+44' },
-  { label: 'United Arab Emirates', code: '+971' },
-  { label: 'Singapore', code: '+65' },
-  { label: 'Australia', code: '+61' },
-  { label: 'Canada', code: '+1' },
-  { label: 'Germany', code: '+49' },
+  { label: 'India', iso: 'IN', code: '+91' },
+  { label: 'United States', iso: 'US', code: '+1' },
+  { label: 'United Kingdom', iso: 'GB', code: '+44' },
+  { label: 'United Arab Emirates', iso: 'AE', code: '+971' },
+  { label: 'Singapore', iso: 'SG', code: '+65' },
+  { label: 'Australia', iso: 'AU', code: '+61' },
+  { label: 'Canada', iso: 'CA', code: '+1' },
+  { label: 'Germany', iso: 'DE', code: '+49' },
 ];
 function normalizePhone(value: string): string {
   return value.replace(/[\s\-()]/g, '');
@@ -48,6 +48,7 @@ export default function SignupScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [countryCode, setCountryCode] = useState('+91');
+  const [countryIso, setCountryIso] = useState('IN');
   const [countryOpen, setCountryOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [dob, setDob] = useState('');
@@ -89,6 +90,7 @@ export default function SignupScreen() {
         dateOfBirth: dob,
         gender: gender!,
         phone: phone.replace(/\D/g, '') ? countryCode + phone.replace(/\D/g, '') : undefined,
+        countryCode: phone.replace(/\D/g, '') ? countryIso : undefined,
       });
       setNotice({ kind: 'ok', text: res.message });
     } catch (err) {
@@ -141,6 +143,7 @@ export default function SignupScreen() {
               accessibilityRole="button"
               onPress={() => {
                 setCountryCode(c.code);
+                setCountryIso(c.iso);
                 setCountryOpen(false);
               }}
               style={styles.countryItem}
