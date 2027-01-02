@@ -14,6 +14,13 @@ export class AuthController {
     return this.auth.signup(dto);
   }
 
+  @Post('resend-verification')
+  @HttpCode(202)
+  @Throttle({ default: { limit: 3, ttl: 600_000 } })
+  resendVerification(@Body() dto: ForgotPasswordDto) {
+    return this.auth.resendVerification(dto);
+  }
+
   @Post('verify-email')
   @HttpCode(200)
   verifyEmail(@Body() dto: VerifyEmailDto) {
