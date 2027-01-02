@@ -8,6 +8,7 @@ export type SignupInput = {
   dateOfBirth: string; // YYYY-MM-DD
   gender: 'woman' | 'man' | 'other';
   phone?: string;
+  countryCode?: string; // two-letter code, for example IN
 };
 
 export async function signup(input: SignupInput): Promise<{ message: string }> {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { signup } from '../src/api/auth';
 import { ApiError } from '../src/api/client';
@@ -8,8 +8,18 @@ import { Button } from '../src/components/Button';
 import { Input } from '../src/components/Input';
 import { colors, font, radius, space } from '../src/theme';
 
-// Phone: optional. Must start with + and a country code, e.g. +91 for India.
+// Phone: optional. The country code is picked from the list; the number is typed as digits.
 const PHONE_PATTERN = /^\+[1-9]\d{7,14}$/;
+const COUNTRY_CODES = [
+  { label: 'India', iso: 'IN', code: '+91' },
+  { label: 'United States', iso: 'US', code: '+1' },
+  { label: 'United Kingdom', iso: 'GB', code: '+44' },
+  { label: 'United Arab Emirates', iso: 'AE', code: '+971' },
+  { label: 'Singapore', iso: 'SG', code: '+65' },
+  { label: 'Australia', iso: 'AU', code: '+61' },
+  { label: 'Canada', iso: 'CA', code: '+1' },
+  { label: 'Germany', iso: 'DE', code: '+49' },
+];
 function normalizePhone(value: string): string {
   return value.replace(/[\s\-()]/g, '');
 }
@@ -37,6 +47,9 @@ function ageFrom(dob: string): number | null {
 export default function SignupScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [countryCode, setCountryCode] = useState('+91');
+  const [countryIso, setCountryIso] = useState('IN');
+  const [countryOpen, setCountryOpen] = useState(false);
   const [phone, setPhone] = useState('');
   const [dob, setDob] = useState('');
   const [password, setPassword] = useState('');
@@ -56,9 +69,9 @@ export default function SignupScreen() {
     const age = ageFrom(dob);
     if (age === null) next.dob = 'Use the format YYYY-MM-DD.';
     else if (age < 18) next.dob = 'You must be 18 or older to use Fursat.';
-    const cleanPhone = normalizePhone(phone);
-    if (cleanPhone && !PHONE_PATTERN.test(cleanPhone)) {
-      next.phone = 'Include the country code, for example +91 6289331314 for India.';
+    const digits = phone.replace(/\D/g, '');
+    if (digits && !PHONE_PATTERN.test(countryCode + digits)) {
+      next.phone = 'Enter a valid mobile number (digits only).';
     }
     if (!agreed) next.agreed = 'Please accept the Terms and Privacy Policy.';
     setErrors(next);
@@ -76,7 +89,8 @@ export default function SignupScreen() {
         password,
         dateOfBirth: dob,
         gender: gender!,
-        phone: normalizePhone(phone) || undefined,
+        phone: phone.replace(/\D/g, '') ? countryCode + phone.replace(/\D/g, '') : undefined,
+        countryCode: phone.replace(/\D/g, '') ? countryIso : undefined,
       });
       setNotice({ kind: 'ok', text: res.message });
     } catch (err) {
@@ -100,14 +114,46 @@ export default function SignupScreen() {
         error={errors.email}
         placeholder="you@example.com"
       />
-      <Input
-        label="Phone number (with country code)"
-        value={phone}
-        onChangeText={setPhone}
-        keyboardType="phone-pad"
-        error={errors.phone}
-        placeholder="+91 6289331314"
-      />
+      <Text style={styles.label}>Mobile number (optional)</Text>
+      <View style={styles.phoneRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Country code"
+          onPress={() => setCountryOpen((v) => !v)}
+          style={styles.countryBox}
+        >
+          <Text style={styles.countryText}>{countryCode}</Text>
+          <Ionicons name={countryOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+        </Pressable>
+        <TextInput
+          value={phone}
+          onChangeText={(v) => setPhone(v.replace(/\D/g, '').slice(0, 15))}
+          keyboardType="number-pad"
+          placeholder="6289331314"
+          placeholderTextColor={colors.textMuted}
+          accessibilityLabel="Mobile number"
+          style={[styles.phoneInput, errors.phone ? styles.phoneInputError : null]}
+        />
+      </View>
+      {countryOpen ? (
+        <View style={styles.countryList}>
+          {COUNTRY_CODES.map((c) => (
+            <Pressable
+              key={c.label}
+              accessibilityRole="button"
+              onPress={() => {
+                setCountryCode(c.code);
+                setCountryIso(c.iso);
+                setCountryOpen(false);
+              }}
+              style={styles.countryItem}
+            >
+              <Text style={styles.countryItemText}>{c.label} ({c.code})</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {errors.phone ? <Text style={styles.error}>{errors.phone}</Text> : null}
       <Input
         label="Date of birth"
         value={dob}
@@ -187,4 +233,32 @@ const styles = StyleSheet.create({
   okText: { fontSize: font.body, color: colors.textPrimary },
   errorBox: { padding: space.md, borderRadius: radius.sm, backgroundColor: colors.tint, gap: space.sm },
   errorText: { fontSize: font.body, color: colors.danger },
+  phoneRow: { flexDirection: 'row', gap: space.sm },
+  countryBox: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  countryText: { fontSize: font.body, color: colors.textPrimary },
+  phoneInput: {
+    flex: 1,
+    minHeight: 48,
+    paddingHorizontal: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    fontSize: font.body,
+    color: colors.textPrimary,
+  },
+  phoneInputError: { borderColor: colors.danger },
+  countryList: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.surface },
+  countryItem: { paddingHorizontal: space.md, paddingVertical: space.sm },
+  countryItemText: { fontSize: font.body, color: colors.textPrimary },
 });
