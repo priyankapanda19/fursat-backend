@@ -163,6 +163,13 @@ describe('Auth (e2e)', () => {
     expect(saved?.phoneCountryCode).toBe('SG');
   });
 
+  it('saves the device location given at signup', async () => {
+    await request(server()).post('/auth/signup').send({ name: 'Locy', email: 'loc@example.com', password: PASSWORD, gender: 'woman', dateOfBirth: ADULT_DOB, latitude: 12.9352, longitude: 77.6245, acceptedTerms: true }).expect(201);
+    const saved = await prisma.profile.findFirst({ where: { user: { email: 'loc@example.com' } } });
+    expect(saved?.latitude).toBeCloseTo(12.9352);
+    expect(saved?.longitude).toBeCloseTo(77.6245);
+  });
+
   it('lets an unverified account reset its password, which also verifies the email', async () => {
     const email = 'unverified@example.com';
     await request(server()).post('/auth/signup').send({ name: 'Unverified', email, password: 'old-password-1', dateOfBirth: '1995-05-05', gender: 'woman', acceptedTerms: true }).expect(201);

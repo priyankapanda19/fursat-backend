@@ -75,7 +75,16 @@ export class AuthService {
           passwordHash,
           phone: dto.phone ?? null,
           phoneCountryCode,
-          profile: { create: { name: dto.name.trim(), birthDate: new Date(dto.dateOfBirth), gender: dto.gender } },
+          profile: {
+            create: {
+              name: dto.name.trim(),
+              birthDate: new Date(dto.dateOfBirth),
+              gender: dto.gender,
+              ...(dto.latitude !== undefined && dto.longitude !== undefined
+                ? { latitude: dto.latitude, longitude: dto.longitude, locationUpdatedAt: new Date() }
+                : {}),
+            },
+          },
           preferences: { create: {} },
         },
         select: { id: true },
