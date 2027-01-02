@@ -62,7 +62,7 @@ export class AuthService {
           email,
           passwordHash,
           phone: dto.phone ?? null,
-          profile: { create: { name: dto.name.trim(), birthDate: new Date(dto.dateOfBirth) } },
+          profile: { create: { name: dto.name.trim(), birthDate: new Date(dto.dateOfBirth), gender: dto.gender } },
           preferences: { create: {} },
         },
         select: { id: true },

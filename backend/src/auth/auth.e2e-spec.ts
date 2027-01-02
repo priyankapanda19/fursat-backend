@@ -66,7 +66,7 @@ describe('Auth (e2e)', () => {
   const signup = (overrides: Record<string, unknown> = {}) =>
     request(server())
       .post('/auth/signup')
-      .send({ email: EMAIL, password: PASSWORD, name: 'Ananya', dateOfBirth: ADULT_DOB, acceptedTerms: true, ...overrides });
+      .send({ email: EMAIL, password: PASSWORD, name: 'Ananya', dateOfBirth: ADULT_DOB, gender: 'woman', acceptedTerms: true, ...overrides });
   const login = (email = EMAIL, password = PASSWORD) => request(server()).post('/auth/login').send({ email, password });
 
   async function signedInUser() {
@@ -157,7 +157,7 @@ describe('Auth (e2e)', () => {
 
   it('lets an unverified account reset its password, which also verifies the email', async () => {
     const email = 'unverified@example.com';
-    await request(server()).post('/auth/signup').send({ name: 'Unverified', email, password: 'old-password-1', dateOfBirth: '1995-05-05', acceptedTerms: true }).expect(201);
+    await request(server()).post('/auth/signup').send({ name: 'Unverified', email, password: 'old-password-1', dateOfBirth: '1995-05-05', gender: 'woman', acceptedTerms: true }).expect(201);
     await request(server()).post('/auth/forgot-password').send({ email }).expect(202);
     const token = mailer.lastToken();
     await request(server()).post('/auth/reset-password').send({ token, password: 'new-password-123' }).expect(200);

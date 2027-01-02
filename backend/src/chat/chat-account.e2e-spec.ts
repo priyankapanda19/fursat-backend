@@ -66,7 +66,7 @@ describe('Chat, profile and account (e2e)', () => {
     const email = `${name.toLowerCase()}@example.com`;
     await request(server())
       .post('/auth/signup')
-      .send({ email, password: PASSWORD, name, dateOfBirth: ADULT_DOB, acceptedTerms: true })
+      .send({ email, password: PASSWORD, name, dateOfBirth: ADULT_DOB, gender: 'woman', acceptedTerms: true })
       .expect(201);
     await request(server()).post('/auth/verify-email').send({ token: mailer.lastToken() }).expect(200);
     const login = await request(server()).post('/auth/login').send({ email, password: PASSWORD }).expect(200);
