@@ -21,13 +21,15 @@ export class MeService {
         emailVerifiedAt: true,
         createdAt: true,
         profile: {
-          select: { name: true, birthDate: true, gender: true, bio: true, interests: true, relationshipGoal: true, lifestyle: true, mood: true, moodExpiresAt: true },
+          select: { name: true, birthDate: true, gender: true, bio: true, interests: true, relationshipGoal: true, lifestyle: true, mood: true, moodExpiresAt: true, photoMime: true },
         },
         preferences: { select: { interestedIn: true, minAge: true, maxAge: true, maxDistanceKm: true } },
       },
     });
     if (!user) throw new NotFoundException();
-    return user;
+    const { profile, ...rest } = user;
+    const { photoMime, ...profileFields } = profile ?? { photoMime: null };
+    return { ...rest, profile: profile ? { ...profileFields, photoUrl: photoMime ? `/users/${userId}/photo` : null } : null };
   }
 
   async updateProfile(userId: string, dto: ProfileUpdateDto) {
