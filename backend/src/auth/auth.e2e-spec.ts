@@ -155,6 +155,15 @@ describe('Auth (e2e)', () => {
     expect(unknown.body).toEqual(known.body);
   });
 
+  it('lets an unverified account reset its password, which also verifies the email', async () => {
+    const email = 'unverified@example.com';
+    await request(server()).post('/auth/signup').send({ name: 'Unverified', email, password: 'old-password-1', dateOfBirth: '1995-05-05', acceptedTerms: true }).expect(201);
+    await request(server()).post('/auth/forgot-password').send({ email }).expect(202);
+    const token = mailer.lastToken();
+    await request(server()).post('/auth/reset-password').send({ token, password: 'new-password-123' }).expect(200);
+    await request(server()).post('/auth/login').send({ email, password: 'new-password-123' }).expect(200);
+  });
+
   it('resets the password once, signs out other sessions, and does not accept the link twice', async () => {
     const tokens = await signedInUser();
     await request(server()).post('/auth/forgot-password').send({ email: EMAIL }).expect(202);

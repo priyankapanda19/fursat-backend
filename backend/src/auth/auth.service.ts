@@ -19,8 +19,8 @@ import { ForgotPasswordDto, LoginDto, ResetPasswordDto, SignupDto } from './dto/
 
 const ACCESS_TOKEN_SECONDS = 15 * 60;
 const REFRESH_TOKEN_DAYS = 30;
-const VERIFY_EMAIL_HOURS = 24;
-const RESET_PASSWORD_HOURS = 1;
+const VERIFY_EMAIL_MINUTES = 15;
+const RESET_PASSWORD_MINUTES = 60;
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MINUTES = 15;
 
@@ -74,7 +74,7 @@ export class AuthService {
       throw err;
     }
 
-    await this.sendEmailToken(userId, email, 'verify_email', VERIFY_EMAIL_HOURS, 'Verify your Fursat email', '/verify-email');
+    await this.sendEmailToken(userId, email, 'verify_email', VERIFY_EMAIL_MINUTES, 'Verify your Fursat email', '/verify-email');
     return SIGNUP_RESPONSE;
   }
 
@@ -82,7 +82,7 @@ export class AuthService {
   async resendVerification(dto: ForgotPasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { email: normalizeEmail(dto.email) } });
     if (user && !user.emailVerifiedAt && user.status === 'active') {
-      await this.sendEmailToken(user.id, user.email, 'verify_email', VERIFY_EMAIL_HOURS, 'Verify your Fursat email', '/verify-email');
+      await this.sendEmailToken(user.id, user.email, 'verify_email', VERIFY_EMAIL_MINUTES, 'Verify your Fursat email', '/verify-email');
     }
     return RESEND_RESPONSE;
   }
@@ -182,8 +182,9 @@ export class AuthService {
 
   async forgotPassword(dto: ForgotPasswordDto) {
     const user = await this.prisma.user.findUnique({ where: { email: normalizeEmail(dto.email) } });
-    if (user && user.emailVerifiedAt) {
-      await this.sendEmailToken(user.id, user.email, 'reset_password', RESET_PASSWORD_HOURS, 'Reset your Fursat password', '/reset-password');
+    // Works for unverified accounts too: opening the reset link proves the person owns the mailbox.
+    if (user && user.status === 'active') {
+      await this.sendEmailToken(user.id, user.email, 'reset_password', RESET_PASSWORD_MINUTES, 'Reset your Fursat password', '/reset-password');
     }
     return FORGOT_RESPONSE;
   }
@@ -191,10 +192,12 @@ export class AuthService {
   async resetPassword(dto: ResetPasswordDto) {
     const record = await this.findValidToken(dto.token, 'reset_password');
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
+    const owner = await this.prisma.user.findUnique({ where: { id: record.userId }, select: { emailVerifiedAt: true } });
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: record.userId },
-        data: { passwordHash, failedLoginCount: 0, lockedUntil: null },
+        // The reset link was sent to this mailbox, so the email counts as verified.
+        data: { passwordHash, failedLoginCount: 0, lockedUntil: null, emailVerifiedAt: owner?.emailVerifiedAt ?? new Date() },
       }),
       this.prisma.emailToken.update({ where: { id: record.id }, data: { usedAt: new Date() } }),
       this.prisma.session.updateMany({ where: { userId: record.userId, revokedAt: null }, data: { revokedAt: new Date() } }),
@@ -223,16 +226,16 @@ export class AuthService {
     userId: string,
     to: string,
     purpose: 'verify_email' | 'reset_password',
-    hours: number,
+    minutes: number,
     subject: string,
     path: string,
   ): Promise<void> {
     const token = newToken();
     await this.prisma.emailToken.create({
-      data: { userId, purpose, tokenHash: sha256(token), expiresAt: new Date(Date.now() + hours * 3_600_000) },
+      data: { userId, purpose, tokenHash: sha256(token), expiresAt: new Date(Date.now() + minutes * 60_000) },
     });
     const link = `${getEnv().APP_URL}${path}?token=${token}`;
-    await this.mailer.send({ to, subject, text: `Open this link: ${link}\nIt expires in ${hours} hour(s) and works once.` });
+    await this.mailer.send({ to, subject, text: `Open this link: ${link}\nIt expires in ${minutes} minute(s) and works once.` });
   }
 
   private async findValidToken(token: string, purpose: 'verify_email' | 'reset_password') {
