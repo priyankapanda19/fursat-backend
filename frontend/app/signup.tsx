@@ -25,6 +25,26 @@ function normalizePhone(value: string): string {
   return value.replace(/[\s\-()]/g, '');
 }
 
+// Bangalore areas for the location picker. Coordinates are approximate area centres.
+const BLR_AREAS: { label: string; latitude: number; longitude: number }[] = [
+  { label: 'Koramangala', latitude: 12.9352, longitude: 77.6245 },
+  { label: 'Indiranagar', latitude: 12.9719, longitude: 77.6412 },
+  { label: 'Jayanagar', latitude: 12.925, longitude: 77.5938 },
+  { label: 'JP Nagar', latitude: 12.9063, longitude: 77.5857 },
+  { label: 'BTM Layout', latitude: 12.9166, longitude: 77.6101 },
+  { label: 'HSR Layout', latitude: 12.9116, longitude: 77.6389 },
+  { label: 'Marathahalli', latitude: 12.9591, longitude: 77.6974 },
+  { label: 'Whitefield', latitude: 12.9698, longitude: 77.75 },
+  { label: 'Sarjapur Road', latitude: 12.9102, longitude: 77.6872 },
+  { label: 'Electronic City', latitude: 12.8456, longitude: 77.6603 },
+  { label: 'MG Road', latitude: 12.9756, longitude: 77.6068 },
+  { label: 'Rajajinagar', latitude: 12.991, longitude: 77.5525 },
+  { label: 'Malleshwaram', latitude: 13.0035, longitude: 77.5647 },
+  { label: 'Basavanagudi', latitude: 12.9422, longitude: 77.5735 },
+  { label: 'Hebbal', latitude: 13.0358, longitude: 77.597 },
+  { label: 'Yelahanka', latitude: 13.1007, longitude: 77.5963 },
+];
+
 const GENDER_OPTIONS: { label: string; value: 'woman' | 'man' | 'other' }[] = [
   { label: 'Woman', value: 'woman' },
   { label: 'Man', value: 'man' },
@@ -55,6 +75,8 @@ export default function SignupScreen() {
   const [dob, setDob] = useState('');
   const [password, setPassword] = useState('');
   const [gender, setGender] = useState<'woman' | 'man' | 'other' | null>(null);
+  const [areaIndex, setAreaIndex] = useState<number | null>(null);
+  const [areaOpen, setAreaOpen] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -84,8 +106,9 @@ export default function SignupScreen() {
     if (!validate()) return;
     setBusy(true);
     try {
-      // Location is optional: signup continues if it is denied or unavailable.
-      const coords = await readDeviceLocation();
+      // The chosen area wins. Otherwise use the device location (GPS, then the IP fallback). Signup works without either.
+      const picked = areaIndex !== null ? BLR_AREAS[areaIndex] : null;
+      const coords = picked ? { latitude: picked.latitude, longitude: picked.longitude } : await readDeviceLocation();
       const res = await signup({
         ...(coords ?? {}),
         name: name.trim(),
@@ -165,6 +188,34 @@ export default function SignupScreen() {
         placeholder="YYYY-MM-DD"
         error={errors.dob}
       />
+      <Text style={styles.label}>Your area in Bangalore (optional)</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Area in Bangalore"
+        onPress={() => setAreaOpen((v) => !v)}
+        style={styles.countryBox}
+      >
+        <Text style={styles.countryText}>{areaIndex !== null ? BLR_AREAS[areaIndex].label : 'Choose your area'}</Text>
+        <Ionicons name={areaOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
+      </Pressable>
+      {areaOpen ? (
+        <View style={styles.countryList}>
+          {BLR_AREAS.map((a, i) => (
+            <Pressable
+              key={a.label}
+              accessibilityRole="button"
+              onPress={() => {
+                setAreaIndex(i);
+                setAreaOpen(false);
+              }}
+              style={styles.countryItem}
+            >
+              <Text style={styles.countryItemText}>{a.label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
       <Text style={styles.label}>I am</Text>
       <View style={styles.chips}>
         {GENDER_OPTIONS.map((o) => (
