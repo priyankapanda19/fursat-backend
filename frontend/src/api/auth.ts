@@ -9,6 +9,8 @@ export type SignupInput = {
   gender: 'woman' | 'man' | 'other';
   phone?: string;
   countryCode?: string; // two-letter code, for example IN
+  latitude?: number;
+  longitude?: number;
 };
 
 export async function signup(input: SignupInput): Promise<{ message: string }> {
