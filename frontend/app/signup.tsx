@@ -14,6 +14,12 @@ function normalizePhone(value: string): string {
   return value.replace(/[\s\-()]/g, '');
 }
 
+const GENDER_OPTIONS: { label: string; value: 'woman' | 'man' | 'other' }[] = [
+  { label: 'Woman', value: 'woman' },
+  { label: 'Man', value: 'man' },
+  { label: 'Other', value: 'other' },
+];
+
 function ageFrom(dob: string): number | null {
   // Expects YYYY-MM-DD. Returns null if the date is not valid.
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dob);
@@ -34,6 +40,7 @@ export default function SignupScreen() {
   const [phone, setPhone] = useState('');
   const [dob, setDob] = useState('');
   const [password, setPassword] = useState('');
+  const [gender, setGender] = useState<'woman' | 'man' | 'other' | null>(null);
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -44,6 +51,7 @@ export default function SignupScreen() {
     const next: Record<string, string> = {};
     if (!name.trim()) next.name = 'Enter your name.';
     if (!email.includes('@')) next.email = 'Enter a valid email address.';
+    if (!gender) next.gender = 'Choose how you identify.';
     if (password.length < 8) next.password = 'Use at least 8 characters.';
     const age = ageFrom(dob);
     if (age === null) next.dob = 'Use the format YYYY-MM-DD.';
@@ -67,6 +75,7 @@ export default function SignupScreen() {
         email: email.trim(),
         password,
         dateOfBirth: dob,
+        gender: gender!,
         phone: normalizePhone(phone) || undefined,
       });
       setNotice({ kind: 'ok', text: res.message });
@@ -106,6 +115,22 @@ export default function SignupScreen() {
         placeholder="YYYY-MM-DD"
         error={errors.dob}
       />
+      <Text style={styles.label}>I am</Text>
+      <View style={styles.chips}>
+        {GENDER_OPTIONS.map((o) => (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: gender === o.value }}
+            onPress={() => setGender(o.value)}
+            style={[styles.chip, gender === o.value && styles.chipSelected]}
+          >
+            <Text style={[styles.chipText, gender === o.value && styles.chipTextSelected]}>{o.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {errors.gender ? <Text style={styles.error}>{errors.gender}</Text> : null}
+
       <Input
         label="Password"
         value={password}
@@ -143,6 +168,12 @@ export default function SignupScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: space.xl, gap: space.md },
+  label: { fontSize: font.caption, color: colors.textSecondary },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: space.sm, backgroundColor: colors.surface },
+  chipSelected: { backgroundColor: colors.primary, borderColor: colors.primary },
+  chipText: { fontSize: font.caption, color: colors.primary },
+  chipTextSelected: { color: colors.onPrimary },
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
