@@ -1,6 +1,13 @@
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator';
 
+export const MOODS = ['Chill', 'Happy', 'Want to talk', 'Busy', 'Adventurous', 'Need space'] as const;
+
+export class MoodDto {
+  @IsIn(MOODS)
+  mood!: string;
+}
+
 export class ProfileUpdateDto {
   @IsOptional()
   @IsString()
@@ -19,6 +26,10 @@ export class ProfileUpdateDto {
   @IsString({ each: true })
   @MaxLength(30, { each: true })
   interests?: string[];
+
+  @IsOptional()
+  @IsIn(['woman', 'man', 'other'])
+  gender?: string;
 
   @IsOptional()
   @IsString()

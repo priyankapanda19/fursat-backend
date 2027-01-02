@@ -1,6 +1,8 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { PreferencesDto, ProfileUpdateDto } from './me.dto';
+import { MoodDto, PreferencesDto, ProfileUpdateDto } from './me.dto';
+
+export const MOOD_MINUTES = 60;
 
 export type Coordinates = { latitude: number; longitude: number };
 
@@ -19,7 +21,7 @@ export class MeService {
         emailVerifiedAt: true,
         createdAt: true,
         profile: {
-          select: { name: true, birthDate: true, bio: true, interests: true, relationshipGoal: true, lifestyle: true, mood: true, moodExpiresAt: true },
+          select: { name: true, birthDate: true, gender: true, bio: true, interests: true, relationshipGoal: true, lifestyle: true, mood: true, moodExpiresAt: true },
         },
         preferences: { select: { interestedIn: true, minAge: true, maxAge: true, maxDistanceKm: true } },
       },
@@ -33,9 +35,20 @@ export class MeService {
     if (dto.name !== undefined) data.name = dto.name.trim();
     if (dto.bio !== undefined) data.bio = dto.bio.trim() || null;
     if (dto.interests !== undefined) data.interests = dto.interests.map((i) => i.trim()).filter(Boolean);
+    if (dto.gender !== undefined) data.gender = dto.gender;
     if (dto.relationshipGoal !== undefined) data.relationshipGoal = dto.relationshipGoal || null;
     if (dto.lifestyle !== undefined) data.lifestyle = dto.lifestyle || null;
     await this.prisma.profile.update({ where: { userId }, data });
+  }
+
+  // A mood is shown to others for one hour, then discovery stops showing it.
+  async setMood(userId: string, dto: MoodDto) {
+    const expires = new Date(Date.now() + MOOD_MINUTES * 60 * 1000);
+    await this.prisma.profile.update({ where: { userId }, data: { mood: dto.mood, moodExpiresAt: expires } });
+  }
+
+  async clearMood(userId: string) {
+    await this.prisma.profile.update({ where: { userId }, data: { mood: null, moodExpiresAt: null } });
   }
 
   async updatePreferences(userId: string, dto: PreferencesDto) {

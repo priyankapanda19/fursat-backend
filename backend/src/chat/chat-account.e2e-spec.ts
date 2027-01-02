@@ -153,6 +153,42 @@ describe('Chat, profile and account (e2e)', () => {
     await request(server()).patch('/me/profile').set(ananya.headers).send({ interests: Array(11).fill('x') }).expect(400);
   });
 
+  it('saves gender and rejects an unknown value', async () => {
+    const ananya = await createUser('Ananya');
+
+    await request(server()).patch('/me/profile').set(ananya.headers).send({ gender: 'woman' }).expect(204);
+    const me = await request(server()).get('/me').set(ananya.headers).expect(200);
+    expect(me.body.profile.gender).toBe('woman');
+
+    await request(server()).patch('/me/profile').set(ananya.headers).send({ gender: 'robot' }).expect(400);
+  });
+
+  it('sets a mood that lasts one hour and hides it in discovery once it expires', async () => {
+    const ananya = await createUser('Ananya');
+    const meera = await createUser('Meera');
+    await request(server()).put('/me/location').set(ananya.headers).send({ latitude: 12.9, longitude: 77.6 }).expect(204);
+    await request(server()).put('/me/location').set(meera.headers).send({ latitude: 12.9, longitude: 77.61 }).expect(204);
+
+    await request(server()).put('/me/mood').set(meera.headers).send({ mood: 'Chill' }).expect(204);
+    const me = await request(server()).get('/me').set(meera.headers).expect(200);
+    expect(me.body.profile.mood).toBe('Chill');
+    const minutesLeft = (new Date(me.body.profile.moodExpiresAt).getTime() - Date.now()) / 60000;
+    expect(minutesLeft).toBeGreaterThan(58);
+    expect(minutesLeft).toBeLessThanOrEqual(60);
+
+    const shown = await request(server()).get('/discovery').set(ananya.headers).expect(200);
+    expect(shown.body.profiles.find((p: { id: string }) => p.id === meera.id).mood).toBe('Chill');
+
+    await prisma.profile.update({ where: { userId: meera.id }, data: { moodExpiresAt: new Date(Date.now() - 1000) } });
+    const later = await request(server()).get('/discovery').set(ananya.headers).expect(200);
+    expect(later.body.profiles.find((p: { id: string }) => p.id === meera.id).mood).toBeNull();
+
+    await request(server()).put('/me/mood').set(meera.headers).send({ mood: 'Party mode' }).expect(400);
+    await request(server()).delete('/me/mood').set(meera.headers).expect(204);
+    const cleared = await request(server()).get('/me').set(meera.headers).expect(200);
+    expect(cleared.body.profile.mood).toBeNull();
+  });
+
   it('saves discovery preferences and rejects a minimum age above the maximum', async () => {
     const ananya = await createUser('Ananya');
 

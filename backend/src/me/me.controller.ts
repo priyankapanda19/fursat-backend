@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, Req, UseGuar
 import { AuthedRequest, JwtAuthGuard } from '../common/jwt-auth.guard';
 import { LocationDto } from './location.dto';
 import { MeService } from './me.service';
-import { PreferencesDto, ProfileUpdateDto } from './me.dto';
+import { MoodDto, PreferencesDto, ProfileUpdateDto } from './me.dto';
 
 @Controller('me')
 @UseGuards(JwtAuthGuard)
@@ -24,6 +24,18 @@ export class MeController {
   @HttpCode(204)
   async updatePreferences(@Req() req: AuthedRequest, @Body() dto: PreferencesDto): Promise<void> {
     await this.me.updatePreferences(req.user.id, dto);
+  }
+
+  @Put('mood')
+  @HttpCode(204)
+  async setMood(@Req() req: AuthedRequest, @Body() dto: MoodDto): Promise<void> {
+    await this.me.setMood(req.user.id, dto);
+  }
+
+  @Delete('mood')
+  @HttpCode(204)
+  async clearMood(@Req() req: AuthedRequest): Promise<void> {
+    await this.me.clearMood(req.user.id);
   }
 
   @Put('location')
