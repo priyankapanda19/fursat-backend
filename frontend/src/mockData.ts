@@ -7,6 +7,7 @@ export type Profile = {
   bio: string;
   interests: string[];
   mood?: string;
+  photoUrl?: string | null;
   initials: string;
 };
 

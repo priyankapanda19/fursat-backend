@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
+import { API_URL } from '../api/config';
 import { colors, font, radius, space } from '../theme';
 import { Profile } from '../mockData';
 import { MoodBubble } from './MoodBubble';
@@ -10,7 +11,11 @@ export function ProfileCard({ profile }: { profile: Profile }) {
     <View style={styles.card} accessibilityLabel={`${profile.name}, ${profile.age}, ${profile.distance}`}>
       <View style={styles.photo}>
         <View style={styles.portraitBox}>
-          <ProfilePortrait />
+          {profile.photoUrl ? (
+            <Image source={{ uri: API_URL + profile.photoUrl }} style={styles.photoImage} accessibilityLabel={`Photo of ${profile.name}`} />
+          ) : (
+            <ProfilePortrait />
+          )}
           {profile.mood ? <MoodBubble mood={profile.mood} style={styles.moodNearPortrait} /> : null}
         </View>
       </View>
@@ -49,6 +54,7 @@ const styles = StyleSheet.create({
   },
   initials: { fontSize: 56, fontWeight: '500', color: colors.primary },
   portraitBox: { width: 150, height: 150 },
+  photoImage: { width: 150, height: 150, borderRadius: 75 },
   moodNearPortrait: { position: 'absolute', left: 92, top: -44 },
   body: { padding: space.lg, gap: space.xs },
   name: { fontSize: font.title, fontWeight: '500', color: colors.textPrimary },
