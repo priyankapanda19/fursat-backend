@@ -42,6 +42,10 @@ export class MeService {
   }
 
   // A mood is shown to others for one hour, then discovery stops showing it.
+  async setPhoto(userId: string, photo: Buffer, mime: string) {
+    await this.prisma.profile.update({ where: { userId }, data: { photo: new Uint8Array(photo), photoMime: mime } });
+  }
+
   async setMood(userId: string, dto: MoodDto) {
     const expires = new Date(Date.now() + MOOD_MINUTES * 60 * 1000);
     await this.prisma.profile.update({ where: { userId }, data: { mood: dto.mood, moodExpiresAt: expires } });
