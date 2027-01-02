@@ -24,6 +24,10 @@ export class SignupDto {
   @Matches(/^\+[1-9]\d{7,14}$/, { message: 'phone must be in international format, for example +919876543210' })
   phone?: string;
 
+  @IsOptional()
+  @Matches(/^[A-Z]{2}$/, { message: 'countryCode must be a two-letter country code, for example IN' })
+  countryCode?: string;
+
   @IsBoolean()
   @IsIn([true], { message: 'You must accept the Terms and Privacy Policy' })
   acceptedTerms!: boolean;

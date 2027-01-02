@@ -53,6 +53,18 @@ export class AuthService {
     if (age < 18) throw new BadRequestException('You must be 18 or older to use Fursat.');
 
     const email = normalizeEmail(dto.email);
+
+    let phoneCountryCode: string | null = null;
+    if (dto.phone) {
+      if (!dto.countryCode) throw new BadRequestException('Choose a country for your mobile number.');
+      const country = await this.prisma.country.findUnique({ where: { code: dto.countryCode } });
+      if (!country) throw new BadRequestException('Choose a country from the list.');
+      if (!dto.phone.startsWith(country.dialCode) || dto.phone.length <= country.dialCode.length) {
+        throw new BadRequestException(`The mobile number must start with ${country.dialCode} for ${country.name}.`);
+      }
+      phoneCountryCode = country.code;
+    }
+
     const passwordHash = await argon2.hash(dto.password, { type: argon2.argon2id });
 
     let userId: string;
@@ -62,6 +74,7 @@ export class AuthService {
           email,
           passwordHash,
           phone: dto.phone ?? null,
+          phoneCountryCode,
           profile: { create: { name: dto.name.trim(), birthDate: new Date(dto.dateOfBirth), gender: dto.gender } },
           preferences: { create: {} },
         },

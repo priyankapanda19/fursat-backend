@@ -34,6 +34,8 @@ model User {
   email            String       @unique
   passwordHash     String       @map("password_hash")
   phone            String?
+  phoneCountryCode String?      @map("phone_country_code")
+  phoneCountry     Country?     @relation(fields: [phoneCountryCode], references: [code])
   phoneVerifiedAt  DateTime?    @map("phone_verified_at")
   emailVerifiedAt  DateTime?    @map("email_verified_at")
   role             UserRole     @default(user)
@@ -170,4 +172,13 @@ model Block {
 
   @@id([blockerId, blockedId])
   @@map("blocks")
+}
+
+model Country {
+  code     String  @id @db.VarChar(2)
+  name     String
+  dialCode String  @map("dial_code")
+  users    User[]
+
+  @@map("countries")
 }
