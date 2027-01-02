@@ -155,6 +155,14 @@ describe('Auth (e2e)', () => {
     expect(unknown.body).toEqual(known.body);
   });
 
+  it('saves the country for a phone number and rejects a number from another country', async () => {
+    await request(server()).post('/auth/signup').send({ name: 'Sing', email: 'sg@example.com', password: PASSWORD, gender: 'man', dateOfBirth: ADULT_DOB, phone: '+6581234567', countryCode: 'SG', acceptedTerms: true }).expect(201);
+    await request(server()).post('/auth/signup').send({ name: 'Mix', email: 'mix@example.com', password: PASSWORD, gender: 'man', dateOfBirth: ADULT_DOB, phone: '+919876543210', countryCode: 'SG', acceptedTerms: true }).expect(400);
+    await request(server()).post('/auth/signup').send({ name: 'NoCountry', email: 'nocountry@example.com', password: PASSWORD, gender: 'man', dateOfBirth: ADULT_DOB, phone: '+919876543210', acceptedTerms: true }).expect(400);
+    const saved = await prisma.user.findUnique({ where: { email: 'sg@example.com' } });
+    expect(saved?.phoneCountryCode).toBe('SG');
+  });
+
   it('lets an unverified account reset its password, which also verifies the email', async () => {
     const email = 'unverified@example.com';
     await request(server()).post('/auth/signup').send({ name: 'Unverified', email, password: 'old-password-1', dateOfBirth: '1995-05-05', gender: 'woman', acceptedTerms: true }).expect(201);
