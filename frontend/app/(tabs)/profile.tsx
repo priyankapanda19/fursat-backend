@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountInfo, getAccount } from '../../src/api/auth';
+import { API_URL } from '../../src/api/config';
 import { colors, font, radius, space } from '../../src/theme';
 
 function ageFrom(birthDate: string): number {
@@ -51,7 +52,11 @@ export default function ProfileScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initialsOf(profile.name)}</Text>
+          {profile.photoUrl ? (
+            <Image source={{ uri: API_URL + profile.photoUrl }} style={styles.avatarImage} accessibilityLabel={`Your photo`} />
+          ) : (
+            <Text style={styles.avatarText}>{initialsOf(profile.name)}</Text>
+          )}
         </View>
         <Text style={styles.name}>
           {profile.name}, {age}
@@ -104,6 +109,7 @@ const styles = StyleSheet.create({
   },
   avatar: { width: 96, height: 96, borderRadius: 48, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: 32, fontWeight: '500', color: colors.primary },
+  avatarImage: { width: 96, height: 96, borderRadius: 48 },
   name: { fontSize: font.title, fontWeight: '500', color: colors.textPrimary, marginTop: space.sm },
   bio: { fontSize: font.body, color: colors.textSecondary, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, justifyContent: 'center' },

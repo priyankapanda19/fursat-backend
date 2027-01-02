@@ -36,6 +36,7 @@ export type AccountInfo = {
     name: string;
     birthDate: string;
     gender: string | null;
+    photoUrl: string | null;
     mood: string | null;
     moodExpiresAt: string | null;
     bio: string | null;
