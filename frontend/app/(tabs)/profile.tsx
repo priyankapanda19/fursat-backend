@@ -42,6 +42,11 @@ export default function ProfileScreen() {
   const age = ageFrom(profile.birthDate);
   const interests = profile.interests ?? [];
 
+  // Shown only while the mood has not expired (one hour after it was set).
+  const activeMood = profile.mood && profile.moodExpiresAt && new Date(profile.moodExpiresAt) > new Date()
+    ? { mood: profile.mood, minutes: Math.ceil((new Date(profile.moodExpiresAt).getTime() - Date.now()) / 60000) }
+    : null;
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.header}>
@@ -52,6 +57,11 @@ export default function ProfileScreen() {
           {profile.name}, {age}
         </Text>
         <Text style={styles.bio}>{profile.bio ?? account.email}</Text>
+        {activeMood ? (
+          <Text style={styles.mood}>
+            {`${activeMood.mood} · ${activeMood.minutes} min left`}
+          </Text>
+        ) : null}
         <View style={styles.chips}>
           {interests.map((i) => (
             <Text key={i} style={styles.chip}>
@@ -80,6 +90,7 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  mood: { alignSelf: 'center', marginTop: space.xs, backgroundColor: colors.tint, color: colors.primary, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.pill, fontSize: font.caption },
   screen: { flex: 1, backgroundColor: colors.background },
   content: { padding: space.lg, gap: space.lg },
   header: {
