@@ -39,6 +39,22 @@ export async function apiPost<T>(path: string, body?: unknown, accessToken?: str
   return (await res.json()) as T;
 }
 
+export async function apiPut<T>(path: string, body: unknown, accessToken: string): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readError(res);
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export async function apiDelete(path: string, accessToken: string): Promise<void> {
+  const res = await fetch(`${API_URL}${path}`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } });
+  if (!res.ok) throw await readError(res);
+}
+
 export async function apiGet<T>(path: string, accessToken: string): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, { headers: { Authorization: `Bearer ${accessToken}` } });
   if (!res.ok) throw await readError(res);

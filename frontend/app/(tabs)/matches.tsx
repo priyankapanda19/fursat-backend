@@ -1,43 +1,88 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
-import { matches, MatchPreview } from '../../src/mockData';
+import { ApiError } from '../../src/api/client';
+import { getMatches, MatchItem, unmatch } from '../../src/api/discovery';
 import { colors, font, radius, space } from '../../src/theme';
 
-function MatchRow({ item }: { item: MatchPreview }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`Chat with ${item.name}`}
-      onPress={() => router.push(`/chat/${item.id}`)}
-      style={styles.row}
-    >
-      <View style={styles.avatar}>
-        <Text style={styles.avatarText}>{item.initials}</Text>
-      </View>
-      <View style={styles.flex}>
-        <View style={styles.topLine}>
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.time}>{item.time}</Text>
-        </View>
-        <Text style={styles.preview} numberOfLines={1}>
-          {item.lastMessage}
-        </Text>
-      </View>
-    </Pressable>
-  );
+function initialsOf(name: string): string {
+  return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+}
+
+function errorText(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'Could not reach Fursat. Check your connection and try again.';
 }
 
 export default function MatchesScreen() {
+  const [matches, setMatches] = useState<MatchItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | undefined>();
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setMatches(await getMatches());
+      setNotice(undefined);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleUnmatch(item: MatchItem) {
+    // First tap asks for confirmation, second tap unmatches. Alert does not show on the web.
+    if (confirmId !== item.id) {
+      setConfirmId(item.id);
+      return;
+    }
+    try {
+      await unmatch(item.id);
+      setMatches((m) => m.filter((x) => x.id !== item.id));
+      setNotice(`You unmatched ${item.user.name}.`);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setConfirmId(null);
+    }
+  }
+
   return (
     <View style={styles.screen}>
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
       <FlatList
         data={matches}
         keyExtractor={(m) => m.id}
-        renderItem={({ item }) => <MatchRow item={item} />}
+        refreshing={loading}
+        onRefresh={load}
+        renderItem={({ item }) => (
+          <View style={styles.row}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initialsOf(item.user.name)}</Text>
+            </View>
+            <View style={styles.flex}>
+              <Text style={styles.name}>
+                {item.user.name}, {item.user.age}
+              </Text>
+              <Text style={styles.preview}>Chat opens here soon.</Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Unmatch ${item.user.name}`}
+              onPress={() => handleUnmatch(item)}
+              style={styles.unmatch}
+            >
+              <Text style={styles.unmatchText}>{confirmId === item.id ? 'Tap again' : 'Unmatch'}</Text>
+            </Pressable>
+          </View>
+        )}
         ItemSeparatorComponent={() => <View style={styles.sep} />}
         ListEmptyComponent={
-          <Text style={styles.empty}>No matches yet. Keep swiping in Discover.</Text>
+          loading ? null : <Text style={styles.empty}>No matches yet. Keep swiping in Discover.</Text>
         }
         contentContainerStyle={styles.list}
       />
@@ -47,23 +92,16 @@ export default function MatchesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, padding: space.lg, gap: space.md },
-  heading: { fontSize: font.heading, fontWeight: '500', color: colors.primary },
-  list: { backgroundColor: colors.surface, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: colors.tint,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { color: colors.primary, fontWeight: '500', fontSize: font.body },
-  flex: { flex: 1, gap: 2 },
-  topLine: { flexDirection: 'row', justifyContent: 'space-between' },
+  notice: { fontSize: font.body, color: colors.textPrimary, backgroundColor: colors.tint, padding: space.md, borderRadius: radius.sm },
+  list: { gap: 0 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontSize: font.body, fontWeight: '500', color: colors.primary },
+  flex: { flex: 1 },
   name: { fontSize: font.body, fontWeight: '500', color: colors.textPrimary },
-  time: { fontSize: font.caption, color: colors.textMuted },
   preview: { fontSize: font.caption, color: colors.textSecondary },
-  sep: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 72 },
-  empty: { padding: space.xl, textAlign: 'center', color: colors.textSecondary, fontSize: font.body },
+  unmatch: { paddingHorizontal: space.md, paddingVertical: space.sm, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.border },
+  unmatchText: { fontSize: font.caption, color: colors.danger },
+  sep: { height: 1, backgroundColor: colors.border },
+  empty: { fontSize: font.body, color: colors.textSecondary, textAlign: 'center', marginTop: space.xl },
 });

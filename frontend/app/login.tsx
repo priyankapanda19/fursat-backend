@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import { login } from '../src/api/auth';
+import { login, resendVerification } from '../src/api/auth';
 import { ApiError } from '../src/api/client';
 import { Button } from '../src/components/Button';
 import { Input } from '../src/components/Input';
@@ -26,6 +26,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [notice, setNotice] = useState<string | undefined>();
 
   async function handleSignIn() {
     if (!email.includes('@')) {
@@ -37,14 +39,27 @@ export default function LoginScreen() {
       return;
     }
     setError(undefined);
+    setNotice(undefined);
+    setNeedsVerification(false);
     setBusy(true);
     try {
       await login(email.trim(), password);
       router.replace('/(tabs)');
     } catch (err) {
       setError(loginMessage(err));
+      setNeedsVerification(err instanceof ApiError && err.code === 'email_not_verified');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleResend() {
+    setNotice(undefined);
+    try {
+      const res = await resendVerification(email.trim());
+      setNotice(res.message);
+    } catch {
+      setNotice('Could not send the link. Check your connection and try again.');
     }
   }
 
@@ -74,6 +89,10 @@ export default function LoginScreen() {
             error={error}
           />
           <Button label={busy ? 'Signing in...' : 'Sign in'} onPress={handleSignIn} />
+          {needsVerification ? (
+            <Button label="Resend verification email" variant="secondary" onPress={handleResend} />
+          ) : null}
+          {notice ? <Text style={styles.notice}>{notice}</Text> : null}
           <Button
             label="Forgot password?"
             variant="secondary"
@@ -101,4 +120,5 @@ const styles = StyleSheet.create({
   footer: { alignItems: 'center', marginTop: space.xl, gap: space.xs },
   footerText: { fontSize: font.body, color: colors.textSecondary },
   link: { fontSize: font.body, color: colors.primary, fontWeight: '500' },
+  notice: { fontSize: font.body, color: colors.textPrimary, textAlign: 'center' },
 });

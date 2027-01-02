@@ -18,6 +18,21 @@ export async function login(email: string, password: string): Promise<void> {
   await tokens.save({ accessToken: session.accessToken, refreshToken: session.refreshToken });
 }
 
+export async function resendVerification(email: string): Promise<{ message: string }> {
+  return apiPost('/auth/resend-verification', { email });
+}
+
+export async function getAccount(): Promise<AccountInfo | null> {
+  const session = await tokens.load();
+  if (!session) return null;
+  return apiGet<AccountInfo>('/me', session.accessToken);
+}
+
+export type AccountInfo = {
+  email: string;
+  profile: { name: string; birthDate: string; bio: string | null; interests: string[] | null } | null;
+};
+
 export async function logout(): Promise<void> {
   const session = await tokens.load();
   if (session) {
