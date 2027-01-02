@@ -27,6 +27,7 @@ const LOCK_MINUTES = 15;
 const SIGNUP_RESPONSE = { message: 'Check your email to verify your account.' };
 const FORGOT_RESPONSE = { message: 'If an account exists for that email, we sent instructions.' };
 const INVALID_LOGIN = 'Invalid email or password.';
+const RESEND_RESPONSE = { message: 'If this email has an account that is not verified yet, a new link is on its way.' };
 const SESSION_ENDED = 'Your session has ended. Sign in again.';
 
 const sha256 = (value: string): string => createHash('sha256').update(value).digest('hex');
@@ -75,6 +76,15 @@ export class AuthService {
 
     await this.sendEmailToken(userId, email, 'verify_email', VERIFY_EMAIL_HOURS, 'Verify your Fursat email', '/verify-email');
     return SIGNUP_RESPONSE;
+  }
+
+  // Sends a new verification link only to an account that is still unverified. Same reply either way.
+  async resendVerification(dto: ForgotPasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { email: normalizeEmail(dto.email) } });
+    if (user && !user.emailVerifiedAt && user.status === 'active') {
+      await this.sendEmailToken(user.id, user.email, 'verify_email', VERIFY_EMAIL_HOURS, 'Verify your Fursat email', '/verify-email');
+    }
+    return RESEND_RESPONSE;
   }
 
   async verifyEmail(token: string) {

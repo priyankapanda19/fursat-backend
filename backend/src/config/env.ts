@@ -7,6 +7,9 @@ const schema = z.object({
   CORS_ORIGIN: z.string().min(1),
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  // Optional in development. Example for local Mailpit: smtp://localhost:1025
+  SMTP_URL: z.string().optional(),
+  MAIL_FROM: z.string().default('Fursat <no-reply@localhost>'),
 });
 
 export type Env = z.infer<typeof schema>;

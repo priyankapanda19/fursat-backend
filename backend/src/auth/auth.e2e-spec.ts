@@ -75,6 +75,19 @@ describe('Auth (e2e)', () => {
     return (await login()).body as { accessToken: string; refreshToken: string };
   }
 
+  it('sends a new verification link only to an unverified account, with the same reply', async () => {
+    await signup().expect(201);
+    expect(mailer.sent).toHaveLength(1);
+    const unknown = await request(server()).post('/auth/resend-verification').send({ email: 'nobody@example.com' }).expect(202);
+    expect(mailer.sent).toHaveLength(1);
+    const known = await request(server()).post('/auth/resend-verification').send({ email: EMAIL }).expect(202);
+    expect(known.body).toEqual(unknown.body);
+    expect(mailer.sent).toHaveLength(2);
+    await request(server()).post('/auth/verify-email').send({ token: mailer.lastToken() }).expect(200);
+    await request(server()).post('/auth/resend-verification').send({ email: EMAIL }).expect(202);
+    expect(mailer.sent).toHaveLength(2);
+  });
+
   it('rejects anyone under 18', async () => {
     const tooYoung = `${new Date().getUTCFullYear() - 17}-01-01`;
     const res = await signup({ dateOfBirth: tooYoung }).expect(400);
