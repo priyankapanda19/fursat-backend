@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class SignupDto {
   @IsEmail()
@@ -27,6 +27,19 @@ export class SignupDto {
   @IsOptional()
   @Matches(/^[A-Z]{2}$/, { message: 'countryCode must be a two-letter country code, for example IN' })
   countryCode?: string;
+
+  // Optional: the device location read at signup. Discovery asks again later if it is missing.
+  @IsOptional()
+  @IsNumber()
+  @Min(-90)
+  @Max(90)
+  latitude?: number;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(-180)
+  @Max(180)
+  longitude?: number;
 
   @IsBoolean()
   @IsIn([true], { message: 'You must accept the Terms and Privacy Policy' })
