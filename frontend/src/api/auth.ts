@@ -29,8 +29,18 @@ export async function getAccount(): Promise<AccountInfo | null> {
 }
 
 export type AccountInfo = {
+  id: string;
   email: string;
-  profile: { name: string; birthDate: string; bio: string | null; interests: string[] | null } | null;
+  status: string;
+  profile: {
+    name: string;
+    birthDate: string;
+    bio: string | null;
+    interests: string[] | null;
+    relationshipGoal: string | null;
+    lifestyle: string | null;
+  } | null;
+  preferences: { interestedIn: string | null; minAge: number; maxAge: number; maxDistanceKm: number } | null;
 };
 
 export async function logout(): Promise<void> {
@@ -53,4 +63,13 @@ export async function isSignedIn(): Promise<boolean> {
     await tokens.clear();
     return false;
   }
+}
+
+// Always the same reply, so it does not reveal which emails have accounts.
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return apiPost('/auth/forgot-password', { email });
+}
+
+export async function resetPassword(token: string, password: string): Promise<{ message: string }> {
+  return apiPost('/auth/reset-password', { token, password });
 }
