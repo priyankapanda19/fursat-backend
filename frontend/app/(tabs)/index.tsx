@@ -1,48 +1,129 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ProfileCard } from '../../src/components/ProfileCard';
 import { Button } from '../../src/components/Button';
-import { profiles } from '../../src/mockData';
+import { Profile } from '../../src/mockData';
+import { ApiError } from '../../src/api/client';
+import { Candidate, getDiscovery, swipe, undoSwipe } from '../../src/api/discovery';
+import { shareLocation } from '../../src/api/location';
 import { colors, font, radius, space } from '../../src/theme';
 
+type LastSwipe = { profile: Candidate; action: 'like' | 'pass' };
+
+function toCard(c: Candidate): Profile {
+  const initials = c.name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+  return {
+    id: c.id,
+    name: c.name,
+    age: c.age,
+    distance: c.distance,
+    bio: c.bio ?? '',
+    interests: c.interests,
+    mood: c.mood ?? undefined,
+    initials,
+  };
+}
+
+function errorText(err: unknown): string {
+  return err instanceof ApiError ? err.message : 'Could not reach Fursat. Check your connection and try again.';
+}
+
 export default function DiscoverScreen() {
-  const [index, setIndex] = useState(0);
-  const [history, setHistory] = useState<number[]>([]);
+  const [deck, setDeck] = useState<Candidate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | undefined>();
+  const [last, setLast] = useState<LastSwipe | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const current = profiles[index];
+  const load = useCallback(async () => {
+    setLoading(true);
+    setNotice(undefined);
+    setFailed(false);
+    try {
+      // Do not wait forever for a permission prompt: after 8 seconds, show what we have.
+      const location = await Promise.race([
+        shareLocation(),
+        new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 8000)),
+      ]);
+      if (location === 'denied') {
+        setNotice('Allow location so we can show people near you.');
+      } else if (location === 'timeout') {
+        setNotice('Waiting for your location. Allow location access in the browser, then tap Refresh.');
+      }
+      const res = await getDiscovery();
+      setDeck(res.profiles);
+    } catch (err) {
+      setNotice(errorText(err));
+      setFailed(true);
+      setDeck([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  function next() {
-    // Mock only. The real call goes to POST /swipes with action like or pass.
-    if (!current) return;
-    setHistory((h) => [...h, index]);
-    setIndex((i) => i + 1);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function decide(action: 'like' | 'pass') {
+    const current = deck[0];
+    if (!current || busy) return;
+    setBusy(true);
+    setNotice(undefined);
+    try {
+      const res = await swipe(current.id, action);
+      setDeck((d) => d.slice(1));
+      setLast({ profile: current, action });
+      if (res.matched) setNotice(`It's a match with ${current.name}! See it in Matches.`);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function undo() {
-    // Mock only. The real call goes to POST /swipes/undo. Only the last swipe can be undone.
-    const last = history[history.length - 1];
-    if (last === undefined) return;
-    setHistory((h) => h.slice(0, -1));
-    setIndex(last);
+  async function undo() {
+    if (!last || busy) return;
+    setBusy(true);
+    try {
+      await undoSwipe();
+      setDeck((d) => [last.profile, ...d]);
+      setLast(null);
+      setNotice(undefined);
+    } catch (err) {
+      setNotice(errorText(err));
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function restart() {
-    setIndex(0);
-    setHistory([]);
-  }
+  const current = deck[0];
 
   return (
     <View style={styles.screen}>
+      {notice ? <Text style={styles.notice}>{notice}</Text> : null}
+
       <View style={styles.deck}>
         {current ? (
-          <ProfileCard profile={current} />
+          <ProfileCard profile={toCard(current)} />
+        ) : loading ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>Finding people near you...</Text>
+          </View>
+        ) : failed ? (
+          <View style={styles.empty}>
+            <Ionicons name="location-outline" size={36} color={colors.primary} />
+            <Text style={styles.emptyText}>We need your location to find people near you.</Text>
+            <Button label="Try again" variant="secondary" onPress={load} style={{ alignSelf: 'stretch' }} />
+          </View>
         ) : (
           <View style={styles.empty}>
             <Ionicons name="sparkles-outline" size={36} color={colors.primary} />
             <Text style={styles.emptyTitle}>No more profiles nearby</Text>
-            <Text style={styles.emptyText}>Try again later or widen your distance in settings.</Text>
-            <Button label="Start again" variant="secondary" onPress={restart} style={{ alignSelf: 'stretch' }} />
+            <Text style={styles.emptyText}>Check back later. New people join every day.</Text>
+            <Button label="Refresh" variant="secondary" onPress={load} style={{ alignSelf: 'stretch' }} />
           </View>
         )}
       </View>
@@ -52,7 +133,8 @@ export default function DiscoverScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Pass"
-            onPress={next}
+            onPress={() => decide('pass')}
+            disabled={busy}
             style={[styles.circle, styles.circleLight]}
           >
             <Ionicons name="close" size={28} color={colors.textSecondary} />
@@ -61,15 +143,16 @@ export default function DiscoverScreen() {
             accessibilityRole="button"
             accessibilityLabel="Undo last swipe"
             onPress={undo}
-            disabled={history.length === 0}
-            style={[styles.circleSmall, styles.circleLight, history.length === 0 && styles.disabled]}
+            disabled={!last || busy}
+            style={[styles.circleSmall, styles.circleLight, !last && styles.disabled]}
           >
             <Ionicons name="arrow-undo-outline" size={20} color={colors.primary} />
           </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Like"
-            onPress={next}
+            onPress={() => decide('like')}
+            disabled={busy}
             style={[styles.circle, styles.circleAccent]}
           >
             <Ionicons name="heart" size={28} color={colors.surface} />
@@ -82,7 +165,7 @@ export default function DiscoverScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background, padding: space.lg, gap: space.md },
-  heading: { fontSize: font.heading, fontWeight: '500', color: colors.primary },
+  notice: { fontSize: font.body, color: colors.textPrimary, backgroundColor: colors.tint, padding: space.md, borderRadius: radius.sm },
   deck: { flex: 1 },
   empty: {
     flex: 1,

@@ -1,23 +1,59 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { currentUser } from '../../src/mockData';
+import { AccountInfo, getAccount } from '../../src/api/auth';
 import { colors, font, radius, space } from '../../src/theme';
 
+function ageFrom(birthDate: string): number {
+  const birth = new Date(birthDate);
+  const now = new Date();
+  let age = now.getFullYear() - birth.getFullYear();
+  if (now.getMonth() < birth.getMonth() || (now.getMonth() === birth.getMonth() && now.getDate() < birth.getDate())) age -= 1;
+  return age;
+}
+
+function initialsOf(name: string): string {
+  return name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+}
+
 export default function ProfileScreen() {
+  const [account, setAccount] = useState<AccountInfo | null>(null);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    getAccount()
+      .then(setAccount)
+      .catch(() => setLoadError(true));
+  }, []);
+
+  if (loadError) {
+    return (
+      <View style={styles.screen}>
+        <Text style={styles.bio}>Could not load your profile. Check your connection and reopen this tab.</Text>
+      </View>
+    );
+  }
+  if (!account?.profile) {
+    return <View style={styles.screen} />;
+  }
+
+  const { profile } = account;
+  const age = ageFrom(profile.birthDate);
+  const interests = profile.interests ?? [];
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{currentUser.initials}</Text>
+          <Text style={styles.avatarText}>{initialsOf(profile.name)}</Text>
         </View>
         <Text style={styles.name}>
-          {currentUser.name}, {currentUser.age}
+          {profile.name}, {age}
         </Text>
-        <Text style={styles.bio}>{currentUser.bio}</Text>
+        <Text style={styles.bio}>{profile.bio ?? account.email}</Text>
         <View style={styles.chips}>
-          {currentUser.interests.map((i) => (
+          {interests.map((i) => (
             <Text key={i} style={styles.chip}>
               {i}
             </Text>

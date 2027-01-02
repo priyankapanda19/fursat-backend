@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { signup } from '../src/api/auth';
+import { ApiError } from '../src/api/client';
 import { Ionicons } from '@expo/vector-icons';
 import { Button } from '../src/components/Button';
 import { Input } from '../src/components/Input';
 import { colors, font, radius, space } from '../src/theme';
+
+// Phone: optional. Must start with + and a country code, e.g. +91 for India.
+const PHONE_PATTERN = /^\+[1-9]\d{7,14}$/;
+function normalizePhone(value: string): string {
+  return value.replace(/[\s\-()]/g, '');
+}
 
 function ageFrom(dob: string): number | null {
   // Expects YYYY-MM-DD. Returns null if the date is not valid.
@@ -28,6 +36,9 @@ export default function SignupScreen() {
   const [password, setPassword] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  // Alert.alert does not show on the web, so messages are shown on the screen.
+  const [notice, setNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   function validate(): boolean {
     const next: Record<string, string> = {};
@@ -37,14 +48,35 @@ export default function SignupScreen() {
     const age = ageFrom(dob);
     if (age === null) next.dob = 'Use the format YYYY-MM-DD.';
     else if (age < 18) next.dob = 'You must be 18 or older to use Fursat.';
+    const cleanPhone = normalizePhone(phone);
+    if (cleanPhone && !PHONE_PATTERN.test(cleanPhone)) {
+      next.phone = 'Include the country code, for example +91 6289331314 for India.';
+    }
     if (!agreed) next.agreed = 'Please accept the Terms and Privacy Policy.';
     setErrors(next);
     return Object.keys(next).length === 0;
   }
 
-  function handleCreate() {
-    // Mock only. The real call goes to POST /auth/signup.
-    if (validate()) router.replace('/profile-setup');
+  async function handleCreate() {
+    setNotice(null);
+    if (!validate()) return;
+    setBusy(true);
+    try {
+      const res = await signup({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        dateOfBirth: dob,
+        phone: normalizePhone(phone) || undefined,
+      });
+      setNotice({ kind: 'ok', text: res.message });
+    } catch (err) {
+      // The API returns the same reply for existing emails, so this only shows form or network problems.
+      const message = err instanceof ApiError ? err.message : 'Could not reach Fursat. Check your connection and try again.';
+      setNotice({ kind: 'error', text: message });
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -60,11 +92,12 @@ export default function SignupScreen() {
         placeholder="you@example.com"
       />
       <Input
-        label="Phone number"
+        label="Phone number (with country code)"
         value={phone}
         onChangeText={setPhone}
         keyboardType="phone-pad"
-        placeholder="Stored now, verified later"
+        error={errors.phone}
+        placeholder="+91 6289331314"
       />
       <Input
         label="Date of birth"
@@ -93,7 +126,16 @@ export default function SignupScreen() {
       </Pressable>
       {errors.agreed ? <Text style={styles.error}>{errors.agreed}</Text> : null}
 
-      <Button label="Create account" onPress={handleCreate} style={{ marginTop: space.md }} />
+      <Button label={busy ? "Creating account..." : "Create account"} onPress={handleCreate} style={{ marginTop: space.md }} />
+
+      {notice ? (
+        <View style={notice.kind === 'ok' ? styles.okBox : styles.errorBox} accessibilityLiveRegion="polite">
+          <Text style={notice.kind === 'ok' ? styles.okText : styles.errorText}>{notice.text}</Text>
+          {notice.kind === 'ok' ? (
+            <Button label="Go to sign in" variant="secondary" onPress={() => router.replace('/login')} />
+          ) : null}
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -110,4 +152,8 @@ const styles = StyleSheet.create({
   },
   checkText: { flex: 1, fontSize: font.caption, color: colors.textSecondary },
   error: { fontSize: font.caption, color: colors.danger },
+  okBox: { padding: space.md, borderRadius: radius.sm, backgroundColor: colors.tint, gap: space.sm },
+  okText: { fontSize: font.body, color: colors.textPrimary },
+  errorBox: { padding: space.md, borderRadius: radius.sm, backgroundColor: colors.tint, gap: space.sm },
+  errorText: { fontSize: font.body, color: colors.danger },
 });

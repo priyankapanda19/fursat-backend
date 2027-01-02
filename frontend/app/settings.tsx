@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { logout } from '../src/api/auth';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, font, radius, space } from '../src/theme';
 
@@ -37,7 +38,7 @@ export default function SettingsScreen() {
       </View>
 
       <View style={styles.group}>
-        <Row label="Log out" icon="log-out-outline" onPress={() => router.replace('/login')} />
+        <Row label="Log out" icon="log-out-outline" onPress={async () => { await logout(); router.replace('/login'); }} />
       </View>
     </ScrollView>
   );

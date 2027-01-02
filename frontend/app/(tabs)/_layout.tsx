@@ -1,9 +1,25 @@
-import React from 'react';
-import { Tabs } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Redirect, Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { isSignedIn } from '../../src/api/auth';
 import { colors } from '../../src/theme';
 
 export default function TabsLayout() {
+  const [status, setStatus] = useState<'checking' | 'in' | 'out'>('checking');
+
+  useEffect(() => {
+    let active = true;
+    isSignedIn().then((ok) => {
+      if (active) setStatus(ok ? 'in' : 'out');
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (status === 'checking') return null;
+  if (status === 'out') return <Redirect href="/login" />;
+
   return (
     <Tabs
       screenOptions={{
