@@ -14,6 +14,9 @@ export class SignupDto {
   @Length(1, 60)
   name!: string;
 
+  @IsIn(['woman', 'man', 'other'])
+  gender!: string;
+
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dateOfBirth must be YYYY-MM-DD' })
   dateOfBirth!: string;
 
