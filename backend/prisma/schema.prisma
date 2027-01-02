@@ -72,6 +72,8 @@ model Profile {
   latitude          Float?
   longitude         Float?
   locationUpdatedAt DateTime? @map("location_updated_at")
+  photo             Bytes?
+  photoMime         String?   @map("photo_mime")
 
   @@index([latitude, longitude])
   @@map("profiles")

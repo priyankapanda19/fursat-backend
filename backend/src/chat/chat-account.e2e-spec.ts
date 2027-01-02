@@ -189,6 +189,26 @@ describe('Chat, profile and account (e2e)', () => {
     expect(cleared.body.profile.mood).toBeNull();
   });
 
+  it('uploads a photo, serves it publicly and shows its URL in discovery', async () => {
+    const ananya = await createUser('Ananya');
+    const meera = await createUser('Meera');
+    await request(server()).put('/me/location').set(ananya.headers).send({ latitude: 12.9, longitude: 77.6 }).expect(204);
+    await request(server()).put('/me/location').set(meera.headers).send({ latitude: 12.9, longitude: 77.61 }).expect(204);
+
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    await request(server()).post('/me/photo').set(meera.headers).attach('photo', png, { filename: 'a.png', contentType: 'image/png' }).expect(204);
+
+    const served = await request(server()).get(`/users/${meera.id}/photo`).expect(200);
+    expect(served.headers['content-type']).toBe('image/png');
+    expect(Buffer.compare(Buffer.from(served.body), png)).toBe(0);
+
+    const shown = await request(server()).get('/discovery').set(ananya.headers).expect(200);
+    expect(shown.body.profiles.find((p: { id: string }) => p.id === meera.id).photoUrl).toBe(`/users/${meera.id}/photo`);
+
+    await request(server()).post('/me/photo').set(meera.headers).attach('photo', Buffer.from('hello'), { filename: 'a.txt', contentType: 'text/plain' }).expect(400);
+    await request(server()).get(`/users/${ananya.id}/photo`).expect(404);
+  });
+
   it('saves discovery preferences and rejects a minimum age above the maximum', async () => {
     const ananya = await createUser('Ananya');
 

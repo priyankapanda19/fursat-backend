@@ -45,6 +45,7 @@ export class DiscoveryService {
         gender: true,
         mood: true,
         moodExpiresAt: true,
+        photoMime: true,
         latitude: true,
         longitude: true,
       },
@@ -70,6 +71,7 @@ export class DiscoveryService {
         interests: c.interests,
         mood: c.moodExpiresAt && c.moodExpiresAt > now ? c.mood : null,
         distance: distanceLabel(km),
+        photoUrl: c.photoMime ? `/users/${c.userId}/photo` : null,
       }));
 
     return { profiles: results };

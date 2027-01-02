@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Patch, Post, Put, Req, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { AuthedRequest, JwtAuthGuard } from '../common/jwt-auth.guard';
 import { LocationDto } from './location.dto';
 import { MeService } from './me.service';
@@ -24,6 +25,17 @@ export class MeController {
   @HttpCode(204)
   async updatePreferences(@Req() req: AuthedRequest, @Body() dto: PreferencesDto): Promise<void> {
     await this.me.updatePreferences(req.user.id, dto);
+  }
+
+  @Post('photo')
+  @HttpCode(204)
+  @UseInterceptors(FileInterceptor('photo', { limits: { fileSize: 5 * 1024 * 1024 } }))
+  async uploadPhoto(@Req() req: AuthedRequest, @UploadedFile() file?: { buffer: Buffer; mimetype: string }): Promise<void> {
+    if (!file) throw new BadRequestException('Choose a photo to upload.');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
+      throw new BadRequestException('Photos must be JPEG, PNG or WebP.');
+    }
+    await this.me.setPhoto(req.user.id, file.buffer, file.mimetype);
   }
 
   @Put('mood')
