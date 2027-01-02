@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>html,body,#map{height:100%;margin:0}</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Free OpenStreetMap tiles. Loaded from this app's own page so the tile server sees a proper referrer.
+var map = L.map('map').setView([12.9716, 77.5946], 12);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+var marker = null;
+map.on('click', function (e) {
+  var lat = Number(e.latlng.lat.toFixed(5)), lng = Number(e.latlng.lng.toFixed(5));
+  if (marker) map.removeLayer(marker);
+  marker = L.marker([lat, lng]).addTo(map);
+  window.parent.postMessage({ type: 'fursat-location', latitude: lat, longitude: lng }, '*');
+});
+</script>
+</body>
+</html>
