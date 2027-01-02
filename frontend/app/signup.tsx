@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Pressable, Text, TextInput, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Pressable, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { signup } from '../src/api/auth';
 import { readDeviceLocation } from '../src/api/location';
@@ -77,6 +77,21 @@ export default function SignupScreen() {
   const [gender, setGender] = useState<'woman' | 'man' | 'other' | null>(null);
   const [areaIndex, setAreaIndex] = useState<number | null>(null);
   const [areaOpen, setAreaOpen] = useState(false);
+  // A point pinned on the map. Choosing an area clears it, and pinning clears the area.
+  const [pinned, setPinned] = useState<{ latitude: number; longitude: number } | null>(null);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    function onMessage(e: MessageEvent) {
+      const d = e.data as { type?: string; latitude?: number; longitude?: number } | null;
+      if (d && d.type === 'fursat-location' && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
+        setPinned({ latitude: d.latitude, longitude: d.longitude });
+        setAreaIndex(null);
+      }
+    }
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
   const [agreed, setAgreed] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -108,7 +123,11 @@ export default function SignupScreen() {
     try {
       // The chosen area wins. Otherwise use the device location (GPS, then the IP fallback). Signup works without either.
       const picked = areaIndex !== null ? BLR_AREAS[areaIndex] : null;
-      const coords = picked ? { latitude: picked.latitude, longitude: picked.longitude } : await readDeviceLocation();
+      const coords = pinned
+        ? pinned
+        : picked
+          ? { latitude: picked.latitude, longitude: picked.longitude }
+          : await readDeviceLocation();
       const res = await signup({
         ...(coords ?? {}),
         name: name.trim(),
@@ -188,14 +207,26 @@ export default function SignupScreen() {
         placeholder="YYYY-MM-DD"
         error={errors.dob}
       />
-      <Text style={styles.label}>Your area in Bangalore (optional)</Text>
+      <Text style={styles.label}>Your location in Bangalore (optional)</Text>
+      {Platform.OS === 'web'
+        ? React.createElement('iframe', {
+            title: 'Pick your location on the map',
+            src: '/map-picker.html',
+            style: { width: '100%', height: 260, border: 0, borderRadius: 12 },
+          })
+        : null}
+      {Platform.OS === 'web' ? (
+        <Text style={styles.hint}>
+          {pinned ? 'Pinned on the map. Tap the map again to move it.' : 'Tap the map to pin your location, or pick an area below.'}
+        </Text>
+      ) : null}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Area in Bangalore"
         onPress={() => setAreaOpen((v) => !v)}
         style={styles.countryBox}
       >
-        <Text style={styles.countryText}>{areaIndex !== null ? BLR_AREAS[areaIndex].label : 'Choose your area'}</Text>
+        <Text style={styles.countryText}>{areaIndex !== null ? BLR_AREAS[areaIndex].label : 'Or choose an area'}</Text>
         <Ionicons name={areaOpen ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textSecondary} />
       </Pressable>
       {areaOpen ? (
@@ -206,6 +237,7 @@ export default function SignupScreen() {
               accessibilityRole="button"
               onPress={() => {
                 setAreaIndex(i);
+                setPinned(null);
                 setAreaOpen(false);
               }}
               style={styles.countryItem}
@@ -284,6 +316,7 @@ const styles = StyleSheet.create({
   },
   checkText: { flex: 1, fontSize: font.caption, color: colors.textSecondary },
   error: { fontSize: font.caption, color: colors.danger },
+  hint: { fontSize: font.caption, color: colors.textSecondary },
   okBox: { padding: space.md, borderRadius: radius.sm, backgroundColor: colors.tint, gap: space.sm },
   okText: { fontSize: font.body, color: colors.textPrimary },
   errorBox: { padding: space.md, borderRadius: radius.sm, backgroundColor: colors.tint, gap: space.sm },
