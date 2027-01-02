@@ -193,7 +193,11 @@ export default function SignupScreen() {
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked: agreed }}
-        onPress={() => setAgreed((v) => !v)}
+        onPress={() => {
+          setAgreed((v) => !v);
+          setErrors((e) => ({ ...e, agreed: '' }));
+        }}
+        hitSlop={10}
         style={styles.checkRow}
       >
         <Ionicons name={agreed ? 'checkbox' : 'square-outline'} size={22} color={colors.primary} />
@@ -228,6 +232,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.sm,
+    minHeight: 48,
     padding: space.sm,
     borderRadius: radius.sm,
   },
