@@ -6,6 +6,7 @@ export type SignupInput = {
   email: string;
   password: string;
   dateOfBirth: string; // YYYY-MM-DD
+  gender: 'woman' | 'man' | 'other';
   phone?: string;
 };
 
